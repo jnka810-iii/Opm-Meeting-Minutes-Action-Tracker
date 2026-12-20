@@ -1,128 +1,188 @@
 {% extends "base.html" %}
 
-{% block title %}Upload Transcript - CorpMeet-AI{% endblock %}
+{% block title %}บันทึกการประชุม - OpmMeet-AI{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center animate-fade-in">
-    <div class="col-lg-8">
-        <div class="glass-card p-5">
-            <div class="text-center mb-5">
-                <div class="mb-3">
-                    <i class="bi bi-cloud-arrow-up display-3 text-primary"></i>
-                </div>
-                <h2 class="fw-bold mb-3">Upload Meeting Transcript</h2>
-                <p class="text-muted">Transform your meetings into actionable insights</p>
-            </div>
-
-            <form action="{{ url_for('main.process_transcript') }}" method="post" enctype="multipart/form-data" id="transcriptForm">
-                
-                <div class="mb-4">
-                    <label for="meeting_title" class="form-label text-uppercase small text-muted fw-bold">
-                        <i class="bi bi-tag me-1"></i>Meeting Title
-                    </label>
-                    <input type="text" 
-                           class="form-control py-3" 
-                           id="meeting_title" 
-                           name="meeting_title" 
-                           placeholder="e.g., Q3 Strategy Review" 
-                           required>
+<!-- Transactional page: no mesh gradient, 48px section rhythm -->
+<section class="band" style="padding-top: 48px; padding-bottom: 48px;">
+    <div class="container container-brand">
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+                <div class="text-center mb-5 animate-fade-in">
+                    <span class="pill-cap mb-3">ขั้นตอนที่ 1 จาก 3</span>
+                    <h1 class="display-md mb-3">สรุปบันทึกการประชุม</h1>
+                    <p class="body-lg mb-0">
+                        ใส่ชื่อการประชุม แล้ววางข้อความหรือแนบไฟล์บันทึกการประชุม
+                    </p>
                 </div>
 
-                <!-- Tabs for input method -->
-                <ul class="nav nav-pills mb-4 nav-justified bg-dark rounded p-1" id="uploadTab" role="tablist">
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link active rounded fw-medium" id="paste-tab" data-bs-toggle="pill" data-bs-target="#paste" type="button" role="tab">
-                            <i class="bi bi-file-text me-2"></i>Paste Text
-                        </button>
-                    </li>
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link rounded fw-medium" id="file-tab" data-bs-toggle="pill" data-bs-target="#file" type="button" role="tab">
-                            <i class="bi bi-cloud-arrow-up me-2"></i>Upload File
-                        </button>
-                    </li>
-                </ul>
-
-                <div class="tab-content mb-4" id="uploadTabContent">
-                    <!-- Paste Text Tab -->
-                    <div class="tab-pane fade show active" id="paste" role="tabpanel">
-                        <textarea class="form-control" 
-                                  id="transcript_text" 
-                                  name="transcript_text" 
-                                  rows="12" 
-                                  placeholder="Paste your meeting transcript here...
-
-Example format:
-Sarah: Let's discuss the Q3 marketing budget.
-John: I propose we increase digital spend by 20%.
-Sarah: Agreed. Action item: John to prepare budget proposal by Friday.
-Mike: We also need to finalize the vendor contract.
-Sarah: Decision: We'll go with Vendor A based on pricing."></textarea>
-                    </div>
-
-                    <!-- Upload File Tab -->
-                    <div class="tab-pane fade" id="file" role="tabpanel">
-                        <div class="upload-zone" id="uploadZone">
-                            <i class="bi bi-cloud-upload display-4 text-primary mb-3"></i>
-                            <h5 class="mb-2">Drag & Drop your file here</h5>
-                            <p class="text-muted small mb-3">or click to browse</p>
-                            <p class="text-muted small mb-0">
-                                <i class="bi bi-info-circle me-1"></i>
-                                Supported: <strong>.txt</strong> and <strong>.docx</strong> (max 16MB)
+                <div class="surface-card p-4 p-md-5 animate-fade-in">
+                    <form
+                        action="{{ url_for('main.process_transcript') }}"
+                        method="post"
+                        enctype="multipart/form-data"
+                        id="transcriptForm"
+                        novalidate
+                    >
+                        <div class="mb-4">
+                            <label for="meeting_title" class="form-label">
+                                ชื่อการประชุม
+                            </label>
+                            <input
+                                type="text"
+                                class="form-control"
+                                id="meeting_title"
+                                name="meeting_title"
+                                placeholder="เช่น ประชุมทบทวนแผนไตรมาส 3"
+                                autocomplete="off"
+                                required
+                            />
+                            <p class="field-error" id="meeting_title_error" role="alert">
+                                กรุณาใส่ชื่อการประชุม
                             </p>
-                            <input class="d-none" type="file" id="transcript_file" name="transcript_file" accept=".txt,.docx">
                         </div>
-                        <div id="file-name-display"></div>
-                    </div>
-                </div>
 
-                <div class="d-grid">
-                    <button type="submit" class="btn btn-primary-glow btn-lg py-3 fw-bold" id="processBtn">
-                        <i class="bi bi-stars me-2"></i>Generate AI Minutes
-                    </button>
-                </div>
-            </form>
-        </div>
+                        <!-- Input-method switcher -->
+                        <div class="mb-4">
+                            <span class="form-label d-block">วิธีใส่บันทึกการประชุม</span>
+                            <ul class="nav segmented" id="uploadTab" role="tablist">
+                                <li class="nav-item" role="presentation">
+                                    <button
+                                        class="nav-link active"
+                                        id="paste-tab"
+                                        data-bs-toggle="pill"
+                                        data-bs-target="#paste"
+                                        type="button"
+                                        role="tab"
+                                        aria-controls="paste"
+                                        aria-selected="true"
+                                    >
+                                        <i class="bi bi-file-text me-2" aria-hidden="true"></i>วางข้อความ
+                                    </button>
+                                </li>
+                                <li class="nav-item" role="presentation">
+                                    <button
+                                        class="nav-link"
+                                        id="file-tab"
+                                        data-bs-toggle="pill"
+                                        data-bs-target="#file"
+                                        type="button"
+                                        role="tab"
+                                        aria-controls="file"
+                                        aria-selected="false"
+                                    >
+                                        <i class="bi bi-paperclip me-2" aria-hidden="true"></i>แนบไฟล์
+                                    </button>
+                                </li>
+                            </ul>
+                        </div>
 
-        <!-- Tips Section -->
-        <div class="glass-card p-4 mt-4 animate-fade-in delay-200">
-            <h5 class="mb-3"><i class="bi bi-lightbulb text-warning me-2"></i>Tips for Best Results</h5>
-            <div class="row">
-                <div class="col-md-6">
-                    <ul class="list-unstyled small text-muted">
-                        <li class="mb-2"><i class="bi bi-check text-success me-2"></i>Include speaker names</li>
-                        <li class="mb-2"><i class="bi bi-check text-success me-2"></i>Mention action items clearly</li>
-                        <li class="mb-2"><i class="bi bi-check text-success me-2"></i>Note decisions made</li>
-                    </ul>
-                </div>
-                <div class="col-md-6">
-                    <ul class="list-unstyled small text-muted">
-                        <li class="mb-2"><i class="bi bi-check text-success me-2"></i>Include deadlines</li>
-                        <li class="mb-2"><i class="bi bi-check text-success me-2"></i>Add context when possible</li>
-                        <li class="mb-2"><i class="bi bi-check text-success me-2"></i>Use clear formatting</li>
-                    </ul>
+                        <div class="tab-content mb-2" id="uploadTabContent">
+                            <!-- Paste text -->
+                            <div class="tab-pane fade show active" id="paste" role="tabpanel" aria-labelledby="paste-tab">
+                                <label for="transcript_text" class="form-label">บันทึกการประชุม</label>
+                                <textarea
+                                    class="form-control"
+                                    id="transcript_text"
+                                    name="transcript_text"
+                                    rows="12"
+                                    placeholder="วางข้อความบันทึกการประชุมที่นี่...
+
+ตัวอย่างรูปแบบ:
+สมชาย: วันนี้คุยเรื่องงบประมาณไตรมาส 3
+สมหญิง: เสนอเพิ่มงบโฆษณาออนไลน์ 20%
+สมชาย: มติที่ประชุมเห็นชอบ ให้คุณสมหญิง จัดทำแผนงบประมาณภายในวันศุกร์หน้า
+มานพ: ผมต้องสรุปสัญญากับผู้ขายภายใน 15 ม.ค."
+                                ></textarea>
+                            </div>
+
+                            <!-- Upload file -->
+                            <div class="tab-pane fade" id="file" role="tabpanel" aria-labelledby="file-tab">
+                                <div class="upload-zone" id="uploadZone" role="button" tabindex="0">
+                                    <i class="bi bi-cloud-arrow-up upload-icon d-block mb-3" aria-hidden="true"></i>
+                                    <div class="heading-sm mb-1">ลากไฟล์มาวางที่นี่</div>
+                                    <p class="caption mb-3">หรือกดเพื่อเลือกไฟล์จากเครื่อง</p>
+                                    <p class="caption mb-0">
+                                        รองรับ <strong>.txt</strong>, <strong>.md</strong> และ
+                                        <strong>.docx</strong> (ไม่เกิน 16MB)
+                                    </p>
+                                    <input
+                                        class="d-none"
+                                        type="file"
+                                        id="transcript_file"
+                                        name="transcript_file"
+                                        accept=".txt,.md,.docx"
+                                    />
+                                </div>
+                                <div id="file-name-display"></div>
+                            </div>
+                        </div>
+
+                        <p class="field-error mb-4" id="transcript_error" role="alert">
+                            กรุณาวางข้อความหรือแนบไฟล์บันทึกการประชุมก่อนส่ง
+                        </p>
+
+                        <div class="d-grid d-sm-flex gap-3 mt-4">
+                            <button type="submit" class="btn btn-primary btn-lg" id="processBtn">
+                                ส่งเพื่อสรุป
+                            </button>
+                            <a href="{{ url_for('main.past_meetings') }}" class="btn btn-quiet btn-lg">
+                                ยกเลิก
+                            </a>
+                        </div>
+                        <p class="form-hint mt-3 mb-0">
+                            ใช้เวลาประมวลผลประมาณ 10-30 วินาที อย่าปิดหน้านี้ระหว่างรอ
+                        </p>
+                    </form>
                 </div>
             </div>
         </div>
     </div>
-</div>
-{% endblock %}
+</section>
 
-{% block scripts %}
-<script>
-// Form validation on submit
-document.getElementById('transcriptForm').addEventListener('submit', function(e) {
-    const text = document.getElementById('transcript_text').value.trim();
-    const file = document.getElementById('transcript_file').files.length;
-    const btn = document.getElementById('processBtn');
-    
-    if (!text && !file) {
-        e.preventDefault();
-        alert('Please paste text or upload a file to continue.');
-        return false;
-    }
-    
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Processing...';
-});
-</script>
+<!-- Tips on the cream track -->
+<section class="band band-cream" style="padding-top: 48px; padding-bottom: 48px;">
+    <div class="container container-brand">
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+                <span class="eyebrow mb-3">เคล็ดลับ</span>
+                <h2 class="heading-lg mb-4">ทำแบบนี้แล้ว AI สรุปได้แม่นขึ้น</h2>
+                <div class="row g-4">
+                    <div class="col-md-6">
+                        <ul class="list-unstyled caption d-grid gap-3 mb-0">
+                            <li class="d-flex gap-2">
+                                <i class="bi bi-check2 text-aubergine" aria-hidden="true"></i>
+                                <span>ใส่ชื่อผู้พูดหน้าข้อความ เช่น สมชาย:</span>
+                            </li>
+                            <li class="d-flex gap-2">
+                                <i class="bi bi-check2 text-aubergine" aria-hidden="true"></i>
+                                <span>ระบุงานที่ต้องทำให้ชัดเจน</span>
+                            </li>
+                            <li class="d-flex gap-2">
+                                <i class="bi bi-check2 text-aubergine" aria-hidden="true"></i>
+                                <span>ระบุมติที่ประชุม</span>
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="col-md-6">
+                        <ul class="list-unstyled caption d-grid gap-3 mb-0">
+                            <li class="d-flex gap-2">
+                                <i class="bi bi-check2 text-aubergine" aria-hidden="true"></i>
+                                <span>ระบุกำหนดส่งงาน</span>
+                            </li>
+                            <li class="d-flex gap-2">
+                                <i class="bi bi-check2 text-aubergine" aria-hidden="true"></i>
+                                <span>ใส่บริบทเพิ่มเติมถ้ามี</span>
+                            </li>
+                            <li class="d-flex gap-2">
+                                <i class="bi bi-check2 text-aubergine" aria-hidden="true"></i>
+                                <span>แยกบรรทัดตามผู้พูด</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
 {% endblock %}

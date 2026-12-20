@@ -1,141 +1,297 @@
 {% extends "base.html" %}
 
-{% block title %}Meeting Results - CorpMeet-AI{% endblock %}
+{% block title %}ผลสรุปการประชุม - OpmMeet-AI{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4 animate-fade-in">
-    <div>
-        <h1 class="h2 fw-bold text-gradient">{{ meeting.title }}</h1>
-        <p class="text-muted"><i class="bi bi-calendar3 me-2"></i>Processed on {{ meeting.date_created.strftime('%B %d, %Y at %I:%M %p') }}</p>
-    </div>
-    <div>
-        <a href="{{ url_for('main.export_pdf', meeting_id=meeting.id) }}" class="btn btn-outline-light btn-sm rounded-pill px-3">
-            <i class="bi bi-download me-2"></i>Export PDF
-        </a>
-    </div>
-</div>
+{% set summary = meeting.get_summary() %}
+{% set actions = meeting.get_action_items() %}
+{% set decisions = meeting.get_decisions() %}
+{% set keywords = meeting.get_keywords() %}
+{% set is_draft = meeting.status == 'DRAFT_AI' %}
+{% set status_label, status_badge = STATUS_TH.get(meeting.status, (meeting.status, 'badge-outline')) %}
 
-<div class="row g-4">
-    <!-- Left Column: Insights -->
-    <div class="col-lg-8">
-        <!-- Summary Section -->
-        <div class="glass-card p-4 mb-4 animate-fade-in">
-            <h3 class="h5 mb-3 text-secondary border-bottom border-secondary pb-2">Executive Summary</h3>
-            <ul class="list-unstyled">
-                {% for point in meeting.get_summary() %}
-                    <li class="mb-3 d-flex align-items-start">
-                        <i class="bi bi-check2-circle text-primary me-3 mt-1 fs-5"></i>
-                        <span class="lh-base">{{ point }}</span>
+<!-- Page header -->
+<section class="band" style="padding-top: 48px; padding-bottom: 24px;">
+    <div class="container container-brand">
+        <nav aria-label="เส้นทางหน้า" class="mb-3">
+            <a href="{{ url_for('main.past_meetings') }}" class="caption">
+                <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>กลับไปประวัติการประชุม
+            </a>
+        </nav>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 animate-fade-in">
+            <div>
+                <span class="eyebrow mb-2">{{ 'ร่างโดย AI · รอตรวจ' if is_draft else 'ผลสรุปการประชุม' }}</span>
+                <h1 class="display-md mb-2">{{ meeting.title }}</h1>
+                <p class="caption mb-0">
+                    <i class="bi bi-calendar3 me-2" aria-hidden="true"></i>ประมวลผลเมื่อ
+                    {{ meeting.date_created|thai_date }}
+                    · <span class="badge {{ status_badge }}">{{ status_label }}</span>
+                </p>
+            </div>
+            {% if meeting.status == 'ACCEPTED' %}
+            <a
+                href="{{ url_for('main.export_pdf', meeting_id=meeting.id) }}"
+                class="btn btn-primary"
+            >
+                <i class="bi bi-download me-2" aria-hidden="true"></i>ส่งออก PDF
+            </a>
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+<!-- At-a-glance counts: emphasis through scale -->
+<section class="container container-brand mb-5">
+    <div class="row g-3">
+        <div class="col-4">
+            <div class="stat-card h-100">
+                <span class="stat-value">{{ summary|length }}</span>
+                <span class="stat-label">ประเด็นสรุป</span>
+            </div>
+        </div>
+        <div class="col-4">
+            <div class="stat-card h-100">
+                <span class="stat-value">{{ actions|length }}</span>
+                <span class="stat-label">งานที่ต้องทำ</span>
+            </div>
+        </div>
+        <div class="col-4">
+            <div class="stat-card h-100">
+                <span class="stat-value">{{ decisions|length }}</span>
+                <span class="stat-label">มติที่ประชุม</span>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="container container-brand pb-5">
+    <div class="row g-4">
+        <!-- Left: insights -->
+        <div class="col-lg-8">
+            {% if is_draft %}
+            <!-- Human review of the AI draft -->
+            <div class="card-lavender p-4 mb-4">
+                <p class="body-strong mb-1">ร่างโดย AI · ยังไม่ตรวจ</p>
+                <p class="caption mb-0">ตรวจและแก้ไขทุกส่วนให้ตรงกับบันทึกการประชุม แล้วกด "ยอมรับและสร้างรายงาน" — หรือ "ทิ้งร่าง" ถ้าใช้ไม่ได้</p>
+            </div>
+
+            <form method="POST" action="{{ url_for('main.review_meeting', meeting_id=meeting.id) }}" class="surface-card p-4 p-md-5 mb-4">
+                <div class="mb-4">
+                    <label for="meeting_title" class="form-label">ชื่อการประชุม</label>
+                    <input type="text" class="form-control" id="meeting_title" name="meeting_title" value="{{ meeting.title }}" maxlength="200" />
+                </div>
+                <div class="mb-4">
+                    <label for="summary" class="form-label">สรุปประเด็นสำคัญ</label>
+                    <span class="form-hint d-block mb-2" id="summary_hint">บรรทัดละ 1 ประเด็น</span>
+                    <textarea class="form-control" id="summary" name="summary" rows="{{ summary|length + 2 }}" aria-describedby="summary_hint">{{ summary|join('\n') }}</textarea>
+                </div>
+                <div class="mb-4">
+                    <label for="action_items" class="form-label">งานที่ต้องทำต่อ</label>
+                    <span class="form-hint d-block mb-2" id="actions_hint">บรรทัดละ 1 งาน รูปแบบ: งาน | ผู้รับผิดชอบ | กำหนดส่ง</span>
+                    <textarea class="form-control" id="action_items" name="action_items" rows="{{ actions|length + 2 }}" aria-describedby="actions_hint">{% for a in actions %}{{ a.task }} | {{ a.owner }} | {{ a.deadline }}
+{% endfor %}</textarea>
+                </div>
+                <div class="mb-4">
+                    <label for="decisions" class="form-label">มติที่ประชุม</label>
+                    <span class="form-hint d-block mb-2" id="decisions_hint">บรรทัดละ 1 มติ</span>
+                    <textarea class="form-control" id="decisions" name="decisions" rows="{{ decisions|length + 2 }}" aria-describedby="decisions_hint">{{ decisions|join('\n') }}</textarea>
+                </div>
+
+                <details class="mb-4">
+                    <summary class="body-strong">ดูบันทึกการประชุมต้นฉบับ (ใช้ตรวจเทียบ)</summary>
+                    <div class="card-cream p-3 mt-2" style="white-space: pre-wrap; max-height: 360px; overflow-y: auto;">{{ meeting.original_transcript }}</div>
+                </details>
+
+                <div class="d-flex flex-wrap gap-3">
+                    <button type="submit" name="decision" value="accept" class="btn btn-primary">
+                        <i class="bi bi-check2-circle me-2" aria-hidden="true"></i>ยอมรับและสร้างรายงาน
+                    </button>
+                    <button type="submit" name="decision" value="reject" class="btn btn-outline-danger">
+                        <i class="bi bi-trash me-2" aria-hidden="true"></i>ทิ้งร่าง
+                    </button>
+                </div>
+            </form>
+            {% else %}
+            {% if meeting.status == 'REJECTED' %}
+            <div class="card-cream p-4 mb-4">
+                <p class="body-strong mb-1">ทิ้งร่างแล้ว</p>
+                <p class="caption mb-0">ร่างนี้ไม่ถูกนำไปใช้ <a href="{{ url_for('main.upload_page') }}">เริ่มสรุปการประชุมใหม่</a></p>
+            </div>
+            {% endif %}
+            <!-- Summary -->
+            <div class="surface-card p-4 p-md-5 mb-4 animate-fade-in">
+                <h2 class="section-title">
+                    <i class="bi bi-lightbulb" aria-hidden="true"></i>
+                    สรุปประเด็นสำคัญ
+                </h2>
+                <ul class="insight-list">
+                    {% for point in summary %}
+                    <li>
+                        <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                        <span>{{ point }}</span>
                     </li>
-                {% else %}
-                    <li class="text-muted">No summary available.</li>
-                {% endfor %}
-            </ul>
+                    {% else %}
+                    <li><span class="caption mb-0">ไม่มีข้อมูลสรุป</span></li>
+                    {% endfor %}
+                </ul>
+            </div>
+
+            <!-- Action items -->
+            <div class="mb-4 animate-fade-in delay-100">
+                <h2 class="section-title">
+                    <i class="bi bi-check2-square" aria-hidden="true"></i>
+                    งานที่ต้องทำต่อ
+                    <span class="badge badge-count ms-auto">{{ actions|length }}</span>
+                </h2>
+                <div class="row g-3">
+                    {% for item in actions %}
+                    <div class="col-md-6">
+                        <div class="action-card">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                                <span class="action-owner">
+                                    <i class="bi bi-person-fill" aria-hidden="true"></i>{{ item.owner }}
+                                </span>
+                                <span class="caption">
+                                    <i class="bi bi-clock me-1" aria-hidden="true"></i>{{ item.deadline }}
+                                </span>
+                            </div>
+                            <p class="body-strong mb-0">{{ item.task }}</p>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="col-12">
+                        <div class="card-cream p-4">
+                            <p class="caption mb-0">ไม่พบงานที่ต้องทำในบันทึกการประชุมนี้</p>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Decisions -->
+            <div class="surface-card p-4 p-md-5 animate-fade-in delay-200">
+                <h2 class="section-title">
+                    <i class="bi bi-patch-check" aria-hidden="true"></i>
+                    มติที่ประชุม
+                </h2>
+                <ul class="insight-list">
+                    {% for decision in decisions %}
+                    <li>
+                        <i class="bi bi-check-square-fill" aria-hidden="true"></i>
+                        <span>{{ decision }}</span>
+                    </li>
+                    {% else %}
+                    <li><span class="caption mb-0">ไม่พบมติที่ประชุม</span></li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
         </div>
 
-        <!-- Action Items (Cards) -->
-        <div class="mb-4 animate-fade-in delay-100">
-            <h3 class="h5 mb-3 text-secondary">Action Items <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill ms-2">{{ meeting.get_action_items()|length }}</span></h3>
-            <div class="row gx-3">
-                {% for item in meeting.get_action_items() %}
-                <div class="col-md-6 mb-3">
-                    <div class="glass-card p-3 h-100 border-start border-4 border-primary">
-                        <div class="d-flex justify-content-between mb-2">
-                            <span class="badge bg-secondary bg-opacity-25 text-white">{{ item.owner }}</span>
-                            <small class="text-muted"><i class="bi bi-clock me-1"></i>{{ item.deadline }}</small>
-                        </div>
-                        <p class="mb-0 fw-medium">{{ item.task }}</p>
+        <!-- Right: overview & chat -->
+        <div class="col-lg-4">
+            <div class="surface-card p-4 mb-4 animate-fade-in delay-100">
+                <span class="eyebrow mb-3">ภาพรวมการประชุม</span>
+
+                <div class="d-flex align-items-center justify-content-between mb-4">
+                    <span class="caption mb-0">บรรยากาศโดยรวม</span>
+                    <span
+                        class="badge {% if meeting.sentiment == 'Positive' %}badge-success{% elif meeting.sentiment == 'Negative' %}badge-error{% else %}badge-cream{% endif %}"
+                    >
+                        {{ meeting.sentiment|sentiment_th }}
+                    </span>
+                </div>
+
+                {% if keywords %}
+                <hr class="hairline-divider mb-4" />
+                <span class="eyebrow mb-3">คำสำคัญ</span>
+                <div class="d-flex flex-wrap gap-2">
+                    {% for kw in keywords %}
+                    <span class="keyword-chip">#{{ kw }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- AI chat -->
+            <div
+                class="chat-panel chat-panel-sticky animate-fade-in delay-200"
+                data-meeting-id="{{ meeting.id }}"
+            >
+                <div class="chat-panel-header">
+                    <div class="heading-sm d-flex align-items-center gap-2">
+                        <i class="bi bi-stars" aria-hidden="true"></i>ถามผู้ช่วย AI
                     </div>
                 </div>
-                {% else %}
-                    <p class="text-muted ms-2">No action items detected.</p>
-                {% endfor %}
-            </div>
-        </div>
 
-        <!-- Decisions -->
-        <div class="glass-card p-4 mb-4 animate-fade-in delay-200">
-            <h3 class="h5 mb-3 text-secondary border-bottom border-secondary pb-2">Key Decisions</h3>
-            <ul class="list-group list-group-flush bg-transparent">
-                {% for decision in meeting.get_decisions() %}
-                    <li class="list-group-item bg-transparent text-light border-secondary ps-0">
-                        <i class="bi bi-check-square-fill text-success me-2"></i> {{ decision }}
-                    </li>
-                {% else %}
-                    <li class="list-group-item bg-transparent text-muted">No decisions recorded.</li>
-                {% endfor %}
-            </ul>
-        </div>
-    </div>
-
-    <!-- Right Column: Analytics & Chat -->
-    <div class="col-lg-4">
-        <!-- Sentiment & Keywords -->
-        <div class="glass-card p-4 mb-4 animate-fade-in delay-100">
-            <h4 class="h6 text-uppercase text-muted letter-spacing-1 mb-3">Meeting Analytics</h4>
-            
-            <div class="mb-4 text-center">
-                <h1 class="display-4 fw-bold {% if meeting.sentiment == 'Positive' %}text-success{% elif meeting.sentiment == 'Negative' %}text-danger{% else %}text-warning{% endif %}">
-                    {{ meeting.sentiment or 'Neutral' }}
-                </h1>
-                <p class="text-muted small">Overall Sentiment</p>
-            </div>
-
-            <div class="d-flex flex-wrap gap-2 justify-content-center">
-                {% for kw in meeting.get_keywords() %}
-                    <span class="badge rounded-pill bg-light bg-opacity-10 text-light border border-secondary fw-normal px-3 py-2">#{{ kw }}</span>
-                {% endfor %}
-            </div>
-        </div>
-
-        <!-- AI Chat Interface -->
-        <div class="glass-card p-0 d-flex flex-column animate-fade-in delay-200 position-sticky shadow-lg" style="top: 100px; height: 500px;">
-            <div class="p-3 border-bottom border-secondary bg-dark bg-opacity-50">
-                <h5 class="mb-0 fw-bold"><i class="bi bi-stars text-warning me-2"></i>Ask AI Assistant</h5>
-            </div>
-            
-            <div class="chat-container flex-grow-1 p-3" id="chatBox">
-                <div class="chat-message chat-bot">
-                    <p class="mb-0 small">Hello! I've analyzed this meeting. Ask me anything about what was discussed.</p>
+                <div
+                    class="chat-container flex-grow-1"
+                    id="chatBox"
+                    role="log"
+                    aria-live="polite"
+                    aria-label="บทสนทนากับผู้ช่วย AI"
+                >
+                    <div class="chat-row">
+                        <div class="chat-message chat-bot">
+                            สวัสดีครับ ถามอะไรเกี่ยวกับการประชุมนี้ก็ได้
+                        </div>
+                    </div>
                 </div>
-            </div>
 
-            <div class="p-3 border-top border-secondary bg-dark bg-opacity-50">
-                <div class="input-group">
-                    <input type="text" id="chatInput" class="form-control bg-transparent text-light border-secondary" placeholder="Ask a question..." onkeypress="handleEnter(event)">
-                    <button class="btn btn-primary" onclick="sendMessage()"><i class="bi bi-send-fill"></i></button>
+                <div class="chat-panel-footer">
+                    <div class="d-flex align-items-center gap-2">
+                        <label for="chatInput" class="visually-hidden">คำถามของคุณ</label>
+                        <input
+                            type="text"
+                            id="chatInput"
+                            class="form-control"
+                            placeholder="พิมพ์คำถาม..."
+                            autocomplete="off"
+                            onkeypress="handleEnter(event)"
+                        />
+                        <button
+                            class="btn btn-primary chat-send"
+                            type="button"
+                            onclick="sendMessage()"
+                            aria-label="ส่งคำถาม"
+                        >
+                            <i class="bi bi-send-fill" aria-hidden="true"></i>
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
-</div>
+</section>
 
-<!-- Quick Actions -->
-<div class="row g-3 mt-5 text-center">
-    <div class="col-md-4">
-        <a href="{{ url_for('main.export_pdf', meeting_id=meeting.id) }}" class="text-decoration-none">
-            <div class="text-danger"><i class="bi bi-file-earmark-pdf" style="font-size: 2rem;"></i></div>
-            <strong>Download PDF</strong>
-        </a>
+<!-- Next actions on the cream track -->
+<section class="band band-cream" style="padding-top: 48px; padding-bottom: 48px;">
+    <div class="container container-brand">
+        <div class="row g-4 align-items-center">
+            <div class="col-lg-5">
+                <span class="eyebrow mb-3">ทำอะไรต่อ</span>
+                <h2 class="heading-lg mb-0">ส่งต่อผลสรุปนี้ให้ทีม</h2>
+            </div>
+            <div class="col-lg-7">
+                <div class="d-flex flex-wrap gap-3 justify-content-lg-end">
+                    {% if meeting.status == 'ACCEPTED' %}
+                    <a
+                        href="{{ url_for('main.export_pdf', meeting_id=meeting.id) }}"
+                        class="btn btn-outline-aubergine"
+                    >
+                        <i class="bi bi-file-earmark-pdf me-2" aria-hidden="true"></i>ดาวน์โหลด PDF
+                    </a>
+                    {% endif %}
+                    <a href="{{ url_for('main.past_meetings') }}" class="btn btn-quiet">
+                        <i class="bi bi-clock-history me-2" aria-hidden="true"></i>ดูการประชุมทั้งหมด
+                    </a>
+                    <a href="{{ url_for('main.upload_page') }}" class="btn btn-quiet">
+                        <i class="bi bi-plus-lg me-2" aria-hidden="true"></i>สรุปการประชุมใหม่
+                    </a>
+                </div>
+            </div>
+        </div>
     </div>
-    <div class="col-md-4">
-        <a href="{{ url_for('main.past_meetings') }}" class="text-decoration-none">
-            <div class="text-info"><i class="bi bi-clock-history" style="font-size: 2rem;"></i></div>
-            <strong>View All Meetings</strong>
-        </a>
-    </div>
-    <div class="col-md-4">
-        <a href="{{ url_for('main.upload_page') }}" class="text-decoration-none">
-            <div class="text-success"><i class="bi bi-plus-circle" style="font-size: 2rem;"></i></div>
-            <strong>Process Another</strong>
-        </a>
-    </div>
-</div>
-{% endblock %}
-
-{% block scripts %}
-<script>
-    // Set meeting ID for the chat functionality in app.js
-    window.meetingId = {{ meeting.id }};
-</script>
+</section>
 {% endblock %}

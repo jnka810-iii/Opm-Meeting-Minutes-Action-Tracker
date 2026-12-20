@@ -1,18 +1,15 @@
 /**
- * CorpMeet-AI v2.0 - Main JavaScript
- * Author: AI-Powered Corporate Meeting Minutes Tracker
- * License: MIT
+ * OpmMeet-AI — Main JavaScript
+ * Presentation behaviour only; visual state lives in modern.css.
  */
 
 (function () {
   'use strict';
 
-  // ========================================
-  // DOM Ready Handler
-  // ========================================
   document.addEventListener('DOMContentLoaded', function () {
     initUploadZone();
-    initMeetingCards();
+    initTranscriptForm();
+    initDeleteButtons();
     initToasts();
   });
 
@@ -25,7 +22,6 @@
 
     if (!uploadZone || !fileInput) return;
 
-    // Prevent default drag behaviors
     ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
       uploadZone.addEventListener(eventName, preventDefaults, false);
       document.body.addEventListener(eventName, preventDefaults, false);
@@ -36,7 +32,6 @@
       e.stopPropagation();
     }
 
-    // Highlight on drag
     ['dragenter', 'dragover'].forEach(eventName => {
       uploadZone.addEventListener(eventName, () => {
         uploadZone.classList.add('dragover');
@@ -49,70 +44,141 @@
       }, false);
     });
 
-    // Handle drop
     uploadZone.addEventListener('drop', function (e) {
       const files = e.dataTransfer.files;
       if (files.length > 0) {
         fileInput.files = files;
         showFileName(files[0].name);
+        fillTitleFromFile(files[0]);
+        clearFieldError('transcript_error');
       }
     }, false);
 
-    // Click to upload
     uploadZone.addEventListener('click', function () {
       fileInput.click();
     });
 
-    // Show selected file name
-    fileInput.addEventListener('change', function () {
-      if (this.files.length > 0) {
-        showFileName(this.files[0].name);
+    // The drop zone is a div, so give it keyboard parity with a button
+    uploadZone.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        fileInput.click();
       }
     });
 
-    function showFileName(name) {
-      let fileNameDiv = document.getElementById('file-name-display');
-      if (!fileNameDiv) {
-        fileNameDiv = document.createElement('div');
-        fileNameDiv.id = 'file-name-display';
-        fileNameDiv.className = 'text-success text-center mt-3 fw-medium';
-        uploadZone.parentNode.appendChild(fileNameDiv);
+    fileInput.addEventListener('change', function () {
+      if (this.files.length > 0) {
+        showFileName(this.files[0].name);
+        fillTitleFromFile(this.files[0]);
+        clearFieldError('transcript_error');
       }
-      fileNameDiv.innerHTML = `<i class="bi bi-file-check me-2"></i>Selected: ${name}`;
+    });
+
+    // shortcut: reads only .txt/.md in the browser; .docx would need a parser library
+    function fillTitleFromFile(file) {
+      if (!/\.(txt|md)$/i.test(file.name)) return;
+      file.text().then(function (text) {
+        const m = text.match(/^##\s*ชื่อการประชุม\s*[\r\n]+\s*([^\r\n]+)/m);
+        const titleInput = document.getElementById('meeting_title');
+        if (!m || !titleInput) return;
+        titleInput.value = m[1].trim();
+        titleInput.dispatchEvent(new Event('input')); // clears the "required" error
+      });
+    }
+
+    function showFileName(name) {
+      const display = document.getElementById('file-name-display');
+      if (!display) return;
+      display.innerHTML =
+        '<span class="file-chip"><i class="bi bi-file-earmark-check" aria-hidden="true"></i>' +
+        escapeHtml(name) +
+        '</span>';
     }
   }
 
   // ========================================
-  // Meeting Cards Hover Effects
+  // Transcript Form Validation
   // ========================================
-  function initMeetingCards() {
-    const cards = document.querySelectorAll('.meeting-card');
-    
-    cards.forEach(card => {
-      card.addEventListener('mouseenter', function () {
-        this.style.transform = 'translateY(-4px)';
-        this.style.boxShadow = '0 12px 24px rgba(0,0,0,0.3)';
-      });
+  function initTranscriptForm() {
+    const form = document.getElementById('transcriptForm');
+    if (!form) return;
 
-      card.addEventListener('mouseleave', function () {
-        this.style.transform = 'translateY(0)';
-        this.style.boxShadow = '';
+    const titleInput = document.getElementById('meeting_title');
+    const textArea = document.getElementById('transcript_text');
+    const fileInput = document.getElementById('transcript_file');
+    const submitBtn = document.getElementById('processBtn');
+
+    // Clear an error as soon as the user starts fixing it
+    if (titleInput) {
+      titleInput.addEventListener('input', function () {
+        if (titleInput.value.trim()) {
+          titleInput.classList.remove('is-invalid');
+          clearFieldError('meeting_title_error');
+        }
       });
+    }
+    if (textArea) {
+      textArea.addEventListener('input', function () {
+        if (textArea.value.trim()) clearFieldError('transcript_error');
+      });
+    }
+
+    form.addEventListener('submit', function (e) {
+      const hasTitle = titleInput && titleInput.value.trim().length > 0;
+      const hasText = textArea && textArea.value.trim().length > 0;
+      const hasFile = fileInput && fileInput.files.length > 0;
+
+      let firstInvalid = null;
+
+      if (!hasTitle) {
+        if (titleInput) titleInput.classList.add('is-invalid');
+        showFieldError('meeting_title_error');
+        firstInvalid = titleInput;
+      } else {
+        clearFieldError('meeting_title_error');
+      }
+
+      if (!hasText && !hasFile) {
+        showFieldError('transcript_error');
+        if (!firstInvalid) firstInvalid = textArea;
+      } else {
+        clearFieldError('transcript_error');
+      }
+
+      if (firstInvalid) {
+        e.preventDefault();
+        firstInvalid.focus();
+        firstInvalid.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        return;
+      }
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML =
+          '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>กำลังสรุป...';
+      }
     });
   }
 
+  function showFieldError(id) {
+    const el = document.getElementById(id);
+    if (el) el.classList.add('is-shown');
+  }
+
+  function clearFieldError(id) {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('is-shown');
+  }
+
   // ========================================
-  // Toast Notifications
+  // Toast / Flash Notifications
   // ========================================
   function initToasts() {
-    // Auto-dismiss flash messages after 5 seconds
-    const alerts = document.querySelectorAll('.alert[role="alert"]');
-    
-    alerts.forEach(alert => {
+    document.querySelectorAll('.alert[role="alert"]').forEach(alert => {
       setTimeout(() => {
         const bsAlert = bootstrap.Alert.getOrCreateInstance(alert);
         if (bsAlert) bsAlert.close();
-      }, 5000);
+      }, 6000);
     });
   }
 
@@ -128,31 +194,26 @@
   window.sendMessage = async function () {
     const input = document.getElementById('chatInput');
     const chatBox = document.getElementById('chatBox');
-    const meetingIdEl = document.querySelector('[data-meeting-id]');
-    
+
     if (!input || !chatBox) return;
-    
+
     const question = input.value.trim();
     if (!question) return;
 
-    const meetingId = meetingIdEl ? meetingIdEl.dataset.meetingId : window.meetingId;
+    const meetingIdEl = document.querySelector('[data-meeting-id]');
+    const meetingId = meetingIdEl
+      ? meetingIdEl.dataset.meetingId
+      : window.meetingId;
 
-    // User message
     appendMessage(chatBox, question, 'user');
     input.value = '';
 
-    // Loading indicator
-    const loadingId = 'loading-' + Date.now();
     const loadingEl = document.createElement('div');
-    loadingEl.id = loadingId;
-    loadingEl.className = 'd-flex mb-3';
-    loadingEl.innerHTML = `
-      <div class="chat-message chat-bot">
-        <div class="spinner-border spinner-border-sm text-light" role="status">
-          <span class="visually-hidden">Loading...</span>
-        </div>
-      </div>
-    `;
+    loadingEl.className = 'chat-row';
+    loadingEl.innerHTML =
+      '<div class="chat-message chat-bot">' +
+      '<span class="spinner-border spinner-border-sm text-aubergine" role="status">' +
+      '<span class="visually-hidden">กำลังคิด...</span></span></div>';
     chatBox.appendChild(loadingEl);
     chatBox.scrollTop = chatBox.scrollHeight;
 
@@ -164,30 +225,29 @@
       });
 
       const data = await response.json();
-      
-      // Remove loading
-      document.getElementById(loadingId)?.remove();
-
-      // Bot response
-      appendMessage(chatBox, data.answer || "I couldn't process that request.", 'bot');
-
+      loadingEl.remove();
+      appendMessage(
+        chatBox,
+        data.answer || 'ขออภัย ยังตอบคำถามนี้ไม่ได้',
+        'bot'
+      );
     } catch (error) {
       console.error('Chat error:', error);
-      document.getElementById(loadingId)?.remove();
-      appendMessage(chatBox, 'An error occurred. Please try again.', 'bot');
+      loadingEl.remove();
+      appendMessage(chatBox, 'เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง', 'bot');
     }
   };
 
   function appendMessage(container, text, type) {
-    const wrapper = document.createElement('div');
-    wrapper.className = `d-flex ${type === 'user' ? 'justify-content-end' : ''} mb-3`;
-    
+    const row = document.createElement('div');
+    row.className = 'chat-row' + (type === 'user' ? ' chat-row-user' : '');
+
     const msg = document.createElement('div');
-    msg.className = `chat-message chat-${type}`;
-    msg.innerHTML = `<p class="mb-0 small">${escapeHtml(text)}</p>`;
-    
-    wrapper.appendChild(msg);
-    container.appendChild(wrapper);
+    msg.className = 'chat-message chat-' + type;
+    msg.textContent = text;
+
+    row.appendChild(msg);
+    container.appendChild(row);
     container.scrollTop = container.scrollHeight;
   }
 
@@ -200,43 +260,27 @@
   // ========================================
   // Delete Confirmation Modal
   // ========================================
-  window.confirmDelete = function (meetingId, meetingTitle) {
+  function initDeleteButtons() {
+    document.querySelectorAll('.js-delete-meeting').forEach(btn => {
+      btn.addEventListener('click', function () {
+        openDeleteModal(this.dataset.meetingId, this.dataset.meetingTitle);
+      });
+    });
+  }
+
+  function openDeleteModal(meetingId, meetingTitle) {
     const titleEl = document.getElementById('meetingTitle');
     const formEl = document.getElementById('deleteForm');
-    
-    if (titleEl) titleEl.textContent = meetingTitle;
-    if (formEl) formEl.action = `/delete_meeting/${meetingId}`;
-    
-    const modal = new bootstrap.Modal(document.getElementById('deleteModal'));
-    modal.show();
-  };
+    const modalEl = document.getElementById('deleteModal');
 
-  // ========================================
-  // Form Validation
-  // ========================================
-  window.validateTranscriptForm = function (formId) {
-    const form = document.getElementById(formId);
-    const textArea = document.getElementById('transcript_text');
-    const fileInput = document.getElementById('transcript_file');
-    const submitBtn = form?.querySelector('button[type="submit"]');
+    if (!modalEl) return;
 
-    if (!form) return true;
+    if (titleEl) titleEl.textContent = meetingTitle || '';
+    if (formEl) formEl.action = '/delete_meeting/' + encodeURIComponent(meetingId);
 
-    const hasText = textArea && textArea.value.trim().length > 0;
-    const hasFile = fileInput && fileInput.files.length > 0;
+    new bootstrap.Modal(modalEl).show();
+  }
 
-    if (!hasText && !hasFile) {
-      alert('Please either paste text or upload a file.');
-      return false;
-    }
-
-    // Show loading state
-    if (submitBtn) {
-      submitBtn.disabled = true;
-      submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Processing...';
-    }
-
-    return true;
-  };
-
+  // Kept for templates that call it inline
+  window.confirmDelete = openDeleteModal;
 })();

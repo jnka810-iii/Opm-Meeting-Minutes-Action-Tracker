@@ -1,21 +1,28 @@
 {% extends "base.html" %}
 
-{% block title %}Server Error - CorpMeet-AI{% endblock %}
+{% block title %}ระบบขัดข้อง - OpmMeet-AI{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-    <div class="col-lg-6 text-center">
-        <div class="py-5">
-            <i class="bi bi-exclamation-triangle text-warning" style="font-size: 5rem;"></i>
-            <h1 class="display-4 text-muted mt-4">500</h1>
-            <h2 class="text-primary mb-3">Server Error</h2>
-            <p class="text-muted mb-4">
-                Something went wrong on our end. Please try again later.
-            </p>
-            <a href="{{ url_for('homepage') }}" class="btn btn-primary btn-lg">
-                <i class="bi bi-house me-2"></i>Go Home
-            </a>
+<section class="mesh-hero band">
+    <div class="container container-brand">
+        <div class="row justify-content-center text-center">
+            <div class="col-lg-6 py-5">
+                <span class="pill-cap mb-4">ERROR 500</span>
+                <h1 class="display-lg mb-3">ระบบขัดข้อง</h1>
+                <p class="body-lg mb-5">
+                    เกิดข้อผิดพลาดระหว่างประมวลผล กรุณาลองใหม่อีกครั้ง
+                    ถ้ายังไม่หายให้ติดต่อผู้ดูแลระบบ
+                </p>
+                <div class="d-flex flex-wrap gap-3 justify-content-center">
+                    <a href="{{ url_for('main.homepage') }}" class="btn btn-primary btn-lg">
+                        กลับหน้าแรก
+                    </a>
+                    <a href="{{ url_for('main.upload_page') }}" class="btn btn-lavender btn-lg">
+                        ลองสรุปใหม่
+                    </a>
+                </div>
+            </div>
         </div>
     </div>
-</div>
+</section>
 {% endblock %}

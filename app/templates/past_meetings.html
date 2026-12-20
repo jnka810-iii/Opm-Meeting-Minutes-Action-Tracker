@@ -1,216 +1,250 @@
 {% extends "base.html" %}
 
-{% block title %}Past Meetings - CorpMeet-AI{% endblock %}
+{% block title %}ประวัติการประชุม - OpmMeet-AI{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-    <div class="col-lg-10">
-        <!-- Page Header -->
-        <div class="text-center mb-5">
-            <h1 class="display-5 text-primary fw-bold">
-                <i class="bi bi-clock-history me-3"></i>Past Meetings
-            </h1>
-            <p class="lead text-muted">
-                Review your meeting history and access previously processed minutes
-            </p>
+<!-- Page header -->
+<section class="band" style="padding-top: 48px; padding-bottom: 24px;">
+    <div class="container container-brand">
+        <div class="row justify-content-center">
+            <div class="col-lg-10">
+                <span class="eyebrow mb-3">คลังการประชุม</span>
+                <h1 class="display-md mb-3">ประวัติการประชุม</h1>
+                <p class="body-lg mb-0">ดูการประชุมย้อนหลังและผลสรุปที่เคยประมวลผลไว้</p>
+            </div>
         </div>
+    </div>
+</section>
 
-        <!-- Action Bar -->
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <div>
-                <span class="text-muted">
-                    <i class="bi bi-info-circle me-1"></i>
+<section class="container container-brand pb-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <!-- Status tabs -->
+            {% set tabs = [(None, 'ทั้งหมด', counts.values()|sum), ('DRAFT_AI', 'รอตรวจ', counts.get('DRAFT_AI', 0)), ('ACCEPTED', 'ยอมรับแล้ว', counts.get('ACCEPTED', 0)), ('REJECTED', 'ทิ้งร่าง', counts.get('REJECTED', 0))] %}
+            <nav aria-label="กรองตามสถานะ" class="mb-4">
+                <ul class="nav segmented">
+                    {% for key, label, n in tabs %}
+                    <li class="nav-item">
+                        <a
+                            class="nav-link text-center{% if status == key %} active{% endif %}"
+                            href="{{ url_for('main.past_meetings', status=key) }}"
+                            {% if status == key %}aria-current="page"{% endif %}
+                        >{{ label }} ({{ n }})</a>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </nav>
+
+            <!-- Action bar -->
+            <div
+                class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 pb-3"
+                style="border-bottom: 1px solid var(--hairline);"
+            >
+                <span class="caption mb-0">
                     {% if meetings %}
-                        Showing {{ meetings|length }} meeting{{ 's' if meetings|length != 1 else '' }}
+                        {{ meetings|length }} การประชุม
                     {% else %}
-                        No meetings found
+                        ไม่มีการประชุมในหมวดนี้
                     {% endif %}
                 </span>
-            </div>
-            <div>
-                <a href="{{ url_for('main.upload_page') }}" class="btn btn-primary">
-                    <i class="bi bi-plus-circle me-2"></i>Process New Meeting
+                <a href="{{ url_for('main.upload_page') }}" class="btn btn-primary btn-sm">
+                    <i class="bi bi-plus-lg me-2" aria-hidden="true"></i>สรุปการประชุมใหม่
                 </a>
             </div>
-        </div>
 
-        {% if meetings %}
-            <!-- Meetings List -->
-            <div class="row g-4">
+            {% if meetings %}
+            <!-- Meetings list -->
+            <div class="d-grid gap-3">
                 {% for meeting in meetings %}
-                <div class="col-12">
-                    <div class="card shadow-sm border-0 meeting-card">
-                        <div class="card-body">
-                            <div class="row align-items-center">
-                                <!-- Meeting Info -->
-                                <div class="col-md-8">
-                                    <h5 class="card-title text-primary mb-2">
-                                        <i class="bi bi-journal-text me-2"></i>{{ meeting.title }}
-                                    </h5>
-                                    <p class="text-muted mb-2">
-                                        <i class="bi bi-calendar3 me-1"></i>
-                                        {{ meeting.date_created.strftime('%B %d, %Y at %I:%M %p') }}
-                                    </p>
-                                    
-                                    <!-- Meeting Stats -->
-                                    <div class="d-flex gap-3 mb-3">
-                                        {% if meeting.get_summary() %}
-                                        <span class="badge bg-info">
-                                            <i class="bi bi-lightbulb me-1"></i>{{ meeting.get_summary()|length }} Summary Points
-                                        </span>
-                                        {% endif %}
-                                        {% if meeting.get_action_items() %}
-                                        <span class="badge bg-warning text-dark">
-                                            <i class="bi bi-check2-square me-1"></i>{{ meeting.get_action_items()|length }} Action Items
-                                        </span>
-                                        {% endif %}
-                                        {% if meeting.get_decisions() %}
-                                        <span class="badge bg-success">
-                                            <i class="bi bi-gear me-1"></i>{{ meeting.get_decisions()|length }} Decisions
-                                        </span>
-                                        {% endif %}
-                                    </div>
-                                    
-                                    <!-- Summary Preview -->
-                                    {% if meeting.get_summary() %}
-                                    <div class="text-muted small">
-                                        <strong>Summary:</strong> {{ meeting.get_summary()[0][:100] }}{% if meeting.get_summary()[0]|length > 100 %}...{% endif %}
-                                    </div>
+                {% set summary = meeting.get_summary() %}
+                {% set actions = meeting.get_action_items() %}
+                {% set decisions = meeting.get_decisions() %}
+                {% set status_label, status_badge = STATUS_TH.get(meeting.status, (meeting.status, 'badge-outline')) %}
+                <article class="meeting-card">
+                    <div class="row align-items-center g-4">
+                        <div class="col-md-8">
+                            <h2 class="meeting-card-title">
+                                <a
+                                    href="{{ url_for('main.view_results', meeting_id=meeting.id) }}"
+                                    class="text-ink"
+                                >{{ meeting.title }}</a>
+                            </h2>
+                            <p class="caption mb-3">
+                                <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>
+                                {{ meeting.date_created|thai_date }}
+                                · <span class="badge {{ status_badge }}">{{ status_label }}</span>
+                            </p>
+
+                            <div class="d-flex flex-wrap gap-2 mb-3">
+                                {% if summary %}
+                                <span class="badge badge-lavender">
+                                    {{ summary|length }} ประเด็นสรุป
+                                </span>
+                                {% endif %}
+                                {% if actions %}
+                                <span class="badge badge-cream">
+                                    {{ actions|length }} งานที่ต้องทำ
+                                </span>
+                                {% endif %}
+                                {% if decisions %}
+                                <span class="badge badge-success">
+                                    {{ decisions|length }} มติ
+                                </span>
+                                {% endif %}
+                            </div>
+
+                            {% if summary %}
+                            <p class="caption mb-0">
+                                {{ summary[0][:120] }}{% if summary[0]|length > 120 %}…{% endif %}
+                            </p>
+                            {% endif %}
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="d-grid gap-2">
+                                <a
+                                    href="{{ url_for('main.view_results', meeting_id=meeting.id) }}"
+                                    class="btn btn-outline-aubergine btn-sm"
+                                >
+                                    {% if meeting.status == 'DRAFT_AI' %}
+                                    <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>ตรวจร่าง
+                                    {% else %}
+                                    <i class="bi bi-eye me-1" aria-hidden="true"></i>ดูรายละเอียด
                                     {% endif %}
-                                </div>
-                                
-                                <!-- Actions -->
-                                <div class="col-md-4 text-end">
-                                    <div class="d-flex flex-column gap-2">
-                                        <a href="{{ url_for('main.view_results', meeting_id=meeting.id) }}" class="btn btn-outline-primary btn-sm">
-                                            <i class="bi bi-eye me-1"></i>View Details
-                                        </a>
-                                        <a href="{{ url_for('main.export_pdf', meeting_id=meeting.id) }}" class="btn btn-outline-danger btn-sm">
-                                            <i class="bi bi-file-earmark-pdf me-1"></i>Export PDF
-                                        </a>
-                                        
-                                        <!-- Delete Button -->
-                                        <button type="button" class="btn btn-outline-secondary btn-sm" 
-                                                onclick="confirmDelete({{ meeting.id }}, '{{ meeting.title }}')">
-                                            <i class="bi bi-trash me-1"></i>Delete
-                                        </button>
-                                    </div>
-                                </div>
+                                </a>
+                                {% if meeting.status == 'ACCEPTED' %}
+                                <a
+                                    href="{{ url_for('main.export_pdf', meeting_id=meeting.id) }}"
+                                    class="btn btn-quiet btn-sm"
+                                >
+                                    <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>ส่งออก PDF
+                                </a>
+                                {% endif %}
+                                <button
+                                    type="button"
+                                    class="btn btn-quiet btn-sm js-delete-meeting"
+                                    data-meeting-id="{{ meeting.id }}"
+                                    data-meeting-title="{{ meeting.title }}"
+                                >
+                                    <i class="bi bi-trash me-1" aria-hidden="true"></i>ลบ
+                                </button>
                             </div>
                         </div>
                     </div>
-                </div>
+                </article>
                 {% endfor %}
             </div>
 
-            <!-- Pagination would go here if needed -->
             {% if meetings|length > 10 %}
-            <div class="mt-5 text-center">
-                <p class="text-muted">
-                    <i class="bi bi-info-circle me-1"></i>
-                    Showing recent meetings. Use search to find older meetings.
-                </p>
-            </div>
+            <p class="caption text-center mt-4 mb-0">แสดงการประชุมล่าสุด</p>
             {% endif %}
 
-        {% else %}
-            <!-- Empty State -->
-            <div class="text-center py-5">
-                <div class="mb-4">
-                    <i class="bi bi-journal-x text-muted" style="font-size: 5rem;"></i>
-                </div>
-                <h3 class="text-muted mb-3">No Meetings Found</h3>
-                <p class="text-muted mb-4">
-                    You haven't processed any meeting transcripts yet.<br>
-                    Start by uploading your first meeting transcript to see it here.
-                </p>
-                <a href="{{ url_for('main.upload_page') }}" class="btn btn-primary btn-lg">
-                    <i class="bi bi-plus-circle me-2"></i>Process Your First Meeting
-                </a>
+            {% elif status %}
+            <div class="card-cream text-center p-5">
+                <p class="body-lg mb-0">ไม่มีการประชุมในสถานะนี้</p>
             </div>
-        {% endif %}
-
-        <!-- Quick Actions Section -->
-        {% if meetings %}
-        <div class="mt-5">
-            <div class="card border-primary">
-                <div class="card-header bg-primary text-white">
-                    <h5 class="card-title mb-0">
-                        <i class="bi bi-lightning me-2"></i>Quick Actions
-                    </h5>
+            {% else %}
+            <!-- Empty state -->
+            <div class="card-cream text-center p-5">
+                <i class="bi bi-journal-text d-block mb-4 text-aubergine" style="font-size: 3rem;" aria-hidden="true"></i>
+                <h2 class="heading-lg mb-3">ยังไม่มีการประชุม</h2>
+                <p class="body-lg mb-4" style="max-width: 44ch; margin-inline: auto;">
+                    ยังไม่เคยสรุปการประชุมเลย เริ่มสรุปการประชุมแรก แล้วจะแสดงที่หน้านี้
+                </p>
+                <div>
+                    <a href="{{ url_for('main.upload_page') }}" class="btn btn-primary btn-lg">
+                        สรุปการประชุมแรก
+                    </a>
                 </div>
-                <div class="card-body">
-                    <div class="row g-3">
-                        <div class="col-md-4 text-center">
-                            <a href="{{ url_for('main.upload_page') }}" class="text-decoration-none">
-                                <i class="bi bi-plus-circle text-primary" style="font-size: 2.5rem;"></i>
-                                <div class="mt-2">
-                                    <strong class="text-primary">New Meeting</strong>
-                                    <br><small class="text-muted">Process another transcript</small>
-                                </div>
-                            </a>
-                        </div>
-                        <div class="col-md-4 text-center">
-                            <a href="/api/meetings" target="_blank" class="text-decoration-none">
-                                <i class="bi bi-code-square text-info" style="font-size: 2.5rem;"></i>
-                                <div class="mt-2">
-                                    <strong class="text-info">API Access</strong>
-                                    <br><small class="text-muted">View JSON data</small>
-                                </div>
-                            </a>
-                        </div>
-                        <div class="col-md-4 text-center">
-                            <button onclick="exportAllMeetings()" class="btn p-0 border-0 bg-transparent text-decoration-none">
-                                <i class="bi bi-download text-success" style="font-size: 2.5rem;"></i>
-                                <div class="mt-2">
-                                    <strong class="text-success">Export All</strong>
-                                    <br><small class="text-muted">Download all meetings</small>
-                                </div>
-                            </button>
-                        </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+{% if meetings %}
+<!-- Shortcuts on the cream track -->
+<section class="band band-cream" style="padding-top: 48px; padding-bottom: 48px;">
+    <div class="container container-brand">
+        <div class="row justify-content-center">
+            <div class="col-lg-10">
+                <span class="eyebrow mb-3">ทางลัด</span>
+                <h2 class="heading-lg mb-4">เครื่องมืออื่น</h2>
+
+                <div class="row g-4">
+                    <div class="col-md-6">
+                        <a
+                            href="{{ url_for('main.upload_page') }}"
+                            class="surface-card surface-card-hover d-block h-100 p-4 text-decoration-none"
+                        >
+                            <div class="icon-tile mb-3">
+                                <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                            </div>
+                            <div class="heading-sm text-ink mb-1">ประชุมใหม่</div>
+                            <p class="caption mb-0">สรุปบันทึกการประชุมใหม่</p>
+                        </a>
+                    </div>
+                    <div class="col-md-6">
+                        <a
+                            href="/api/meetings"
+                            target="_blank"
+                            rel="noopener"
+                            class="surface-card surface-card-hover d-block h-100 p-4 text-decoration-none"
+                        >
+                            <div class="icon-tile mb-3">
+                                <i class="bi bi-code-square" aria-hidden="true"></i>
+                            </div>
+                            <div class="heading-sm text-ink mb-1">
+                                API Access
+                                <i class="bi bi-box-arrow-up-right ms-1 small" aria-hidden="true"></i>
+                            </div>
+                            <p class="caption mb-0">ดูข้อมูลการประชุมทั้งหมดแบบ JSON</p>
+                        </a>
                     </div>
                 </div>
             </div>
         </div>
-        {% endif %}
     </div>
-</div>
+</section>
+{% endif %}
 
 <!-- Delete Confirmation Modal -->
-<div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
+<div
+    class="modal fade"
+    id="deleteModal"
+    tabindex="-1"
+    aria-labelledby="deleteModalLabel"
+    aria-hidden="true"
+>
+    <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
-            <div class="modal-header bg-danger text-white">
-                <h5 class="modal-title" id="deleteModalLabel">
-                    <i class="bi bi-exclamation-triangle me-2"></i>Confirm Deletion
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            <div class="modal-header">
+                <h2 class="modal-title" id="deleteModalLabel">ยืนยันการลบ</h2>
+                <button
+                    type="button"
+                    class="btn-close"
+                    data-bs-dismiss="modal"
+                    aria-label="ปิด"
+                ></button>
             </div>
             <div class="modal-body">
-                <p>Are you sure you want to delete this meeting?</p>
-                <div class="alert alert-warning">
+                <p class="mb-3">ต้องการลบการประชุมนี้ใช่ไหม?</p>
+                <div class="card-cream p-3 mb-3">
                     <strong id="meetingTitle"></strong>
                 </div>
-                <p class="text-muted small">This action cannot be undone.</p>
+                <p class="caption text-error mb-0">ลบแล้วกู้คืนไม่ได้</p>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <form id="deleteForm" method="POST" style="display: inline;">
-                    <button type="submit" class="btn btn-danger">
-                        <i class="bi bi-trash me-1"></i>Delete Meeting
+                <button type="button" class="btn btn-quiet btn-sm" data-bs-dismiss="modal">
+                    ยกเลิก
+                </button>
+                <form id="deleteForm" method="POST" class="d-inline">
+                    <button type="submit" class="btn btn-danger btn-sm">
+                        <i class="bi bi-trash me-1" aria-hidden="true"></i>ลบการประชุม
                     </button>
                 </form>
             </div>
         </div>
     </div>
 </div>
-{% endblock %}
-
-{% block scripts %}
-<script>
-// Export all meetings feature (placeholder)
-function exportAllMeetings() {
-    alert('Bulk export feature coming soon!\n\nFor now, export individual meetings using the PDF button.');
-}
-</script>
 {% endblock %}

@@ -1,21 +1,25 @@
 {% extends "base.html" %}
 
-{% block title %}Page Not Found - CorpMeet-AI{% endblock %}
+{% block title %}ไม่พบหน้าที่ต้องการ - OpmMeet-AI{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-    <div class="col-lg-6 text-center">
-        <div class="py-5">
-            <i class="bi bi-file-earmark-x text-muted" style="font-size: 5rem;"></i>
-            <h1 class="display-4 text-muted mt-4">404</h1>
-            <h2 class="text-primary mb-3">Page Not Found</h2>
-            <p class="text-muted mb-4">
-                The page you're looking for doesn't exist or has been moved.
-            </p>
-            <a href="{{ url_for('homepage') }}" class="btn btn-primary btn-lg">
-                <i class="bi bi-house me-2"></i>Go Home
-            </a>
+<section class="mesh-hero band">
+    <div class="container container-brand">
+        <div class="row justify-content-center text-center">
+            <div class="col-lg-6 py-5">
+                <span class="pill-cap mb-4">ERROR 404</span>
+                <h1 class="display-lg mb-3">ไม่พบหน้าที่ต้องการ</h1>
+                <p class="body-lg mb-5">หน้านี้ไม่มีอยู่หรือถูกย้ายไปแล้ว</p>
+                <div class="d-flex flex-wrap gap-3 justify-content-center">
+                    <a href="{{ url_for('main.homepage') }}" class="btn btn-primary btn-lg">
+                        กลับหน้าแรก
+                    </a>
+                    <a href="{{ url_for('main.past_meetings') }}" class="btn btn-lavender btn-lg">
+                        ดูประวัติการประชุม
+                    </a>
+                </div>
+            </div>
         </div>
     </div>
-</div>
+</section>
 {% endblock %}

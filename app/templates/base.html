@@ -1,17 +1,18 @@
 <!doctype html>
-<html lang="en">
+<html lang="th">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#4a154b" />
     <title>
-      {% block title %}CorpMeet-AI - Intelligent Meeting Insights{% endblock %}
+      {% block title %}OpmMeet-AI - สรุปการประชุมอัจฉริยะ{% endblock %}
     </title>
 
-    <!-- Google Fonts: Outfit -->
+    <!-- Fonts: Inter (display + UI) with Noto Sans Thai for Thai glyphs -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
 
@@ -25,101 +26,153 @@
       href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css"
       rel="stylesheet"
     />
-    <!-- Chart.js -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-    <!-- Custom CSS -->
+    <!-- Design system (loaded last so it wins over Bootstrap) -->
     <link
       href="{{ url_for('static', filename='css/modern.css') }}"
       rel="stylesheet"
     />
   </head>
   <body>
+    <a class="skip-link" href="#main-content">ข้ามไปเนื้อหาหลัก</a>
+
     <!-- Navigation Bar -->
-    <nav
-      class="navbar navbar-expand-lg navbar-dark navbar-glass sticky-top mb-4"
-    >
-      <div class="container">
+    <nav class="navbar navbar-expand-lg navbar-brand-bar sticky-top">
+      <div class="container container-brand">
         <a
-          class="navbar-brand d-flex align-items-center"
+          class="navbar-brand d-flex align-items-center gap-2"
           href="{{ url_for('main.homepage') }}"
         >
-          <i class="bi bi-cpu-fill me-2 text-primary"></i>
-          CorpMeet-AI
+          <i class="bi bi-record-circle-fill" aria-hidden="true"></i>
+          OpmMeet-AI
         </a>
         <button
-          class="navbar-toggler border-0"
+          class="navbar-toggler"
           type="button"
           data-bs-toggle="collapse"
           data-bs-target="#navbarNav"
+          aria-controls="navbarNav"
+          aria-expanded="false"
+          aria-label="เปิดเมนู"
         >
           <span class="navbar-toggler-icon"></span>
         </button>
         <div class="collapse navbar-collapse" id="navbarNav">
-          <ul class="navbar-nav ms-auto">
+          <ul class="navbar-nav ms-auto align-items-lg-center">
             <li class="nav-item">
-              <a class="nav-link" href="{{ url_for('main.homepage') }}">Home</a>
-            </li>
-            <li class="nav-item">
-              <a class="nav-link" href="{{ url_for('main.upload_page') }}">Upload</a>
-            </li>
-            <li class="nav-item">
-              <a class="nav-link" href="{{ url_for('main.past_meetings') }}"
-                >History</a
+              <a
+                class="nav-link {% if request.endpoint == 'main.homepage' %}active{% endif %}"
+                {% if request.endpoint == 'main.homepage' %}aria-current="page"{% endif %}
+                href="{{ url_for('main.homepage') }}"
+                >หน้าแรก</a
               >
             </li>
+            <li class="nav-item">
+              <a
+                class="nav-link {% if request.endpoint == 'main.upload_page' %}active{% endif %}"
+                {% if request.endpoint == 'main.upload_page' %}aria-current="page"{% endif %}
+                href="{{ url_for('main.upload_page') }}"
+                >บันทึกการประชุม</a
+              >
+            </li>
+            <li class="nav-item">
+              <a
+                class="nav-link {% if request.endpoint == 'main.past_meetings' %}active{% endif %}"
+                {% if request.endpoint == 'main.past_meetings' %}aria-current="page"{% endif %}
+                href="{{ url_for('main.past_meetings') }}"
+                >ประวัติ</a
+              >
+            </li>
+            <li class="nav-item ms-lg-3 mt-3 mt-lg-0">
+              <a
+                href="{{ url_for('main.upload_page') }}"
+                class="btn btn-primary btn-sm"
+              >
+                ประชุมใหม่
+              </a>
+            </li>
           </ul>
-          <a
-            href="{{ url_for('main.upload_page') }}"
-            class="btn btn-primary-glow btn-sm ms-3 rounded-pill px-4"
-          >
-            New Meeting
-          </a>
         </div>
       </div>
     </nav>
 
     <!-- Flash Messages -->
-    {% with messages = get_flashed_messages(with_categories=true) %} {% if
-    messages %}
-    <div class="container mt-3 animate-fade-in">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <div
+      class="container container-brand mt-4 animate-fade-in"
+      role="status"
+      aria-live="polite"
+    >
       {% for category, message in messages %}
+      {% set tone = {'error': 'danger', 'warning': 'warning'}.get(category, 'success') %}
       <div
-        class="alert alert-{{ 'danger' if category == 'error' else 'success' }} glass-card text-white border-0 d-flex align-items-center"
+        class="alert alert-{{ tone }} d-flex align-items-center mb-3"
         role="alert"
-        style="background: rgba(var(--bs-{{ 'danger' if category == 'error' else 'success' }}-rgb), 0.2)"
       >
         <i
-          class="bi bi-{{ 'exclamation-circle' if category == 'error' else 'check-circle' }} me-2 fs-5"
+          class="bi bi-{{ 'exclamation-circle-fill' if tone == 'danger' else ('exclamation-triangle-fill' if tone == 'warning' else 'check-circle-fill') }} me-3 fs-5"
+          aria-hidden="true"
         ></i>
-        {{ message }}
+        <span>{{ message }}</span>
         <button
           type="button"
-          class="btn-close btn-close-white ms-auto"
+          class="btn-close ms-auto"
           data-bs-dismiss="alert"
-          aria-label="Close"
+          aria-label="ปิดข้อความ"
         ></button>
       </div>
       {% endfor %}
     </div>
-    {% endif %} {% endwith %}
+    {% endif %}
+    {% endwith %}
 
     <!-- Main Content -->
-    <main class="container my-4">{% block content %}{% endblock %}</main>
+    <main id="main-content">{% block content %}{% endblock %}</main>
 
     <!-- Footer -->
-    <footer class="text-center py-5 mt-5">
-      <div class="container text-muted">
-        <p class="mb-2">
-          CorpMeet-AI &copy; {{ 2025 }} &bull; AI-Powered Insights
-        </p>
-        <small class="opacity-50"> Powered by OpenAI & Flask </small>
+    <footer class="site-footer mt-0">
+      <div class="container container-brand">
+        <div class="row gy-4">
+          <div class="col-lg-5">
+            <div class="navbar-brand d-flex align-items-center gap-2 mb-3" style="color: #fff !important;">
+              <i class="bi bi-record-circle-fill" aria-hidden="true"></i>
+              OpmMeet-AI
+            </div>
+            <p class="footer-mute mb-0" style="max-width: 36ch;">
+              เปลี่ยนบันทึกการประชุมให้เป็นงานที่ติดตามได้ ด้วย AI
+            </p>
+          </div>
+
+          <div class="col-6 col-lg-3">
+            <div class="eyebrow mb-3" style="color: #d9bdde;">เมนู</div>
+            <ul class="list-unstyled footer-mute d-grid gap-2 mb-0">
+              <li><a href="{{ url_for('main.homepage') }}">หน้าแรก</a></li>
+              <li><a href="{{ url_for('main.upload_page') }}">บันทึกการประชุม</a></li>
+              <li><a href="{{ url_for('main.past_meetings') }}">ประวัติการประชุม</a></li>
+            </ul>
+          </div>
+
+          <div class="col-6 col-lg-4">
+            <div class="eyebrow mb-3" style="color: #d9bdde;">เริ่มใช้งาน</div>
+            <a href="{{ url_for('main.upload_page') }}" class="btn btn-outline-on-aubergine btn-sm">
+              สรุปการประชุม
+            </a>
+          </div>
+        </div>
+
+        <hr class="my-4" />
+
+        <div class="d-flex flex-wrap justify-content-between gap-2 footer-mute">
+          <span>OpmMeet-AI &copy; 2026 &bull; สรุปการประชุมด้วย AI</span>
+          <span>Powered by OpenAI &amp; Flask</span>
+        </div>
       </div>
     </footer>
 
     <!-- Bootstrap 5 JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    
+
     <!-- App JavaScript -->
     <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 
